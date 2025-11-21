@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <title>한문 수행평가 FAQ 챗봇</title>
+  <!-- 반응형 -->
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <!-- Tailwind CDN (디자인용, 없어도 되지만 있으면 예쁨) -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- React 18 & ReactDOM CDN -->
+  <script src="https://unpkg.com/react@18/umd/react.development.js" crossorigin></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js" crossorigin></script>
+  <!-- JSX를 브라우저에서 바로 돌리기 위한 Babel -->
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+</head>
+<body class="m-0 p-0">
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState } = React;
+
+    const HanjaFAQChatbot = () => {
+      const [messages, setMessages] = useState([
+        {
+          type: 'bot',
+          text: '안녕하세요! 한문 수행평가 도우미입니다. 궁금한 내용을 입력해주세요.'
+        }
+      ]);
+      const [input, setInput] = useState('');
+
+      const faqData = {
+        '필기구': {
+          keywords: ['연필', '샤프', '볼펜', '검정펜', '파란펜', '펜', '필기구', '무슨펜', '뭐로', '수정테이프', '수정'],
+          answer:
+            '✏️ 필기구 안내\n\n' +
+            '검정펜, 파란펜만 가능하며 샤프 및 연필은 안됩니다.\n\n' +
+            '• 가능: 검정 볼펜, 파란 볼펜\n' +
+            '• 불가능: 연필, 샤프, 수정테이프\n' +
+            '• 잘못 쓴 경우 두 줄로 긋고 다시 작성\n' +
+            '• 깨끗하게 작성해주세요'
+        },
+        '분량': {
+          keywords: ['분량', '길이', '몇자', '양', '페이지', '얼마나', '어디까지', '몇줄', '줄'],
+          answer:
+            '📏 분량 안내\n\n' +
+            '원고지의 10줄 이상 작성해야 합니다.\n\n' +
+            '• 최소 분량: 원고지 10줄 이상\n' +
+            '• 분량 미달 시: 해당하는 점수가 깎일 수 있습니다'
+        },
+        '시간': {
+          keywords: ['시간', '언제까지', '몇분', '끝나요', '남았어요', '마감시간', '종료', '끝', '남았나요', '얼마남았', '남음', '끝남', '종료시간'],
+          answer: '⏰ 시험 시간 안내\n\n칠판을 보세요.'
+        },
+        '맞춤법': {
+          keywords: ['맞춤법', '오타', '철자', '맞춤법이', '맞춤법틀', '틀리면', '글자틀', '글씨틀'],
+          answer: '✍️ 맞춤법 안내\n\n맞춤법이 틀리면 점수도 깎입니다.'
+        },
+        '한자': {
+          keywords: ['한자', '글자', '어떤한자', '한자선택', '한자써야', '써야하나요', '써야함', '한자쓰기', '한자로', '한자단어', '한문으로', '한문', '써야해'],
+          answer: '📝 한자 사용 안내\n\n한자는 쓰지 않아도 됩니다.'
+        },
+        '점수': {
+          keywords: ['점수', '배점', '채점', '평가기준', '기본점수', '만점', '몇점'],
+          answer:
+            '💯 점수 안내\n\n' +
+            '20점 만점에 기본점수는 4점입니다.\n' +
+            '부분점수는 없습니다.'
+        },
+        '논술형식': {
+          keywords: ['논술', '형식', '어떻게', '구성', '써요', '쓰기', '주제'],
+          answer:
+            '📄 논술 형식 안내\n\n' +
+            '주제: 독도\n\n' +
+            '서론, 본론, 결론의 형식으로 써야 합니다.\n\n' +
+            '• 서론: 주제를 소개하고 글의 방향을 제시합니다\n\n' +
+            '• 본론에 포함되어야 할 내용:\n' +
+            '  1. 독도의 의미 및 중요성\n' +
+            '  2. 독도가 우리 땅인 이유 2개\n' +
+            '  3. 독도가 일본 땅이라고 주장하는 이유 2개\n' +
+            '  4. 국제사회에 독도가 우리 땅이라는 것을 알릴 수 있는 방법 2개\n\n' +
+            '• 결론: 내용을 정리하고 마무리합니다'
+        }
+      };
+
+      const findAnswer = (userInput) => {
+        const lowerInput = userInput.toLowerCase().replace(/\s/g, '');
+
+        // 맞춤법 우선 체크
+        if (lowerInput.includes('맞춤법') || lowerInput.includes('오타') || lowerInput.includes('철자')) {
+          return faqData['맞춤법'].answer;
+        }
+
+        // 한자 우선 체크
+        if (lowerInput.includes('한자') || lowerInput.includes('한문')) {
+          return faqData['한자'].answer;
+        }
+
+        for (const [category, data] of Object.entries(faqData)) {
+          if (data.keywords.some(keyword =>
+            lowerInput.includes(keyword.replace(/\s/g, ''))
+          )) {
+            return data.answer;
+          }
+        }
+
+        return '칠판을 확인하세요.';
+      };
+
+      const handleSend = () => {
+        if (!input || input.trim() === '') return;
+
+        const userMsg = { type: 'user', text: input };
+        const botMsg = { type: 'bot', text: findAnswer(input) };
+
+        setMessages(prev => [...prev, userMsg, botMsg]);
+        setInput('');
+      };
+
+      const handleKeyPress = (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault(); // 폼 제출 방지
+          handleSend();
+        }
+      };
+
+      return (
+        <div className="flex flex-col h-screen bg-gradient-to-br from-blue-50 to-indigo-100">
+          {/* 상단 바 */}
+          <div className="bg-indigo-600 text-white p-4 shadow-lg">
+            <div className="flex items-center gap-3">
+              <div className="w-8 h-8 flex items-center justify-center bg-indigo-500 rounded-full text-lg">
+                📖
+              </div>
+              <div>
+                <h1 className="text-xl font-bold">한문 수행평가 FAQ</h1>
+                <p className="text-sm text-indigo-200">궁금한 내용을 입력하세요</p>
+              </div>
+            </div>
+          </div>
+
+          {/* 메시지 영역 */}
+          <div className="flex-1 overflow-y-auto p-4 space-y-4">
+            {messages.map((msg, idx) => (
+              <div
+                key={idx}
+                className={`flex ${msg.type === 'user' ? 'justify-end' : 'justify-start'}`}
+              >
+                <div
+                  className={
+                    'max-w-2xl p-4 rounded-lg shadow-md ' +
+                    (msg.type === 'user'
+                      ? 'bg-indigo-600 text-white'
+                      : 'bg-white text-gray-800')
+                  }
+                >
+                  <pre className="whitespace-pre-wrap font-sans text-sm leading-relaxed">
+                    {msg.text}
+                  </pre>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {/* 입력창 */}
+          <div className="bg-white border-t border-gray-200 p-4">
+            <div className="flex gap-2 max-w-4xl mx-auto">
+              <input
+                type="text"
+                value={input}
+                onChange={(e) => setInput(e.target.value)}
+                onKeyDown={handleKeyPress}
+                placeholder="예: 맞춤법 틀리면 어떻게 되나요?"
+                className="flex-1 px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              />
+              <button
+                type="button"
+                onClick={handleSend}
+                className="bg-indigo-600 text-white px-6 py-3 rounded-lg hover:bg-indigo-700 transition-colors flex items-center gap-2"
+              >
+                <span>📨</span>
+                <span>전송</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      );
+    };
+
+    const root = ReactDOM.createRoot(document.getElementById('root'));
+    root.render(<HanjaFAQChatbot />);
+  </script>
+</body>
+</html>
